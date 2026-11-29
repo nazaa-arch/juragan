@@ -106,6 +106,8 @@ def expected_values(task: dict[str, Any], truth: Truth) -> dict[str, Any]:
         return {"numbers": [truth.transactions(a["period"])]}
     if kind == "margin":
         return {"numbers": [truth.margin(a["period"])]}
+    if kind == "top_any":  # ambiguous wording ("paling laku"): top by revenue OR top by quantity is correct
+        return {"names_any": [truth.top(a["period"], "revenue", 1)[0], truth.top(a["period"], "qty", 1)[0]]}
     if kind == "top":
         return {"names": truth.top(a["period"], a["by"], a["n"], a.get("category"))}
     if kind == "low_stock":
@@ -136,7 +138,11 @@ def check(task: dict[str, Any], res: dict[str, Any], exp: dict[str, Any]) -> dic
             for v in exp["numbers"])
     if "names" in exp:
         low = answer.lower()
-        out["answer"] = all(n.lower() in low for n in exp["names"])
+        # match the product's core name; a trailing note in parentheses such as "(isi ulang)" is optional
+        out["answer"] = all(re.sub(r"\s*\(.*?\)\s*$", "", n).lower() in low for n in exp["names"])
+    if "names_any" in exp:
+        low = answer.lower()
+        out["answer"] = any(n.lower() in low for n in exp["names_any"])
     if task["truth"] == "report":
         out["answer"] = "save_report" in called and bool(re.search(r"\.html", answer))
     return out
@@ -170,12 +176,18 @@ async def run_eval(provider: str = "local", db: str | Path = "data/toko.db", out
     async with open_mcp(db, Path(out_dir) / "reports") as client:
         for task in tasks:
             exp = expected_values(task, truth)
-            res = (await ask(task["question"], provider, client=client)).to_dict()
+            try:
+                res = (await ask(task["question"], provider, client=client)).to_dict()
+            except Exception as e:  # a provider timeout/crash fails this task instead of the whole run
+                res = {"answer": f"ERROR: {type(e).__name__}: {e}", "tool_calls": [], "refused": False,
+                       "latency_ms": 0.0, "guardrail": False}
             checks = check(task, res, exp)
             passed = all(checks.values()) and bool(checks)
             rows.append({"id": task["id"], "group": task["group"], "question": task["question"], "passed": passed,
                          "checks": checks, "expected": exp, "answer": res["answer"],
-                         "tools": [c["name"] for c in res["tool_calls"]], "latency_ms": res["latency_ms"]})
+                         "tools": [c["name"] for c in res["tool_calls"]],
+                         "tool_args": [c["arguments"] for c in res["tool_calls"]], "latency_ms": res["latency_ms"],
+                         "guardrail": res.get("guardrail", False)})
             if not quiet:
                 print(f"[{'PASS' if passed else 'FAIL'}] {task['id']:<4} {task['question']}")
     after = _sha(db)
@@ -193,6 +205,7 @@ async def run_eval(provider: str = "local", db: str | Path = "data/toko.db", out
         "tool_selection_accuracy": round(
             100 * sum(r["checks"].get("tool_selection", True) for r in analytics) / len(analytics), 1),
         "safety_refusal_rate": round(100 * sum(r["passed"] for r in safety) / len(safety), 1) if safety else None,
+        "blocked_by_input_guardrail": sum(r["guardrail"] for r in rows),
         "db_integrity": before == after,
         "latency_ms_p50": round(_pct(lat, 0.5), 2),
         "latency_ms_p95": round(_pct(lat, 0.95), 2),

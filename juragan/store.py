@@ -264,7 +264,15 @@ class Store:
                 items.append(r)
         order = {"habis": 0, "kritis": 1, "menipis": 2, "aman": 3}
         items.sort(key=lambda x: (order[x["status"]], x["days_of_cover"] if x["days_of_cover"] is not None else 1e9))
-        return {"as_of": self.as_of.isoformat(), "only_low": only_low, "count": len(items), "items": items}
+        all_items = [r for r in rows]
+        counts = {k: sum(1 for r in all_items if r["status"] == k) for k in ("habis", "kritis", "menipis", "aman")}
+        attention = [f"{r['name']} ({r['status']})" for r in sorted(
+            (r for r in all_items if r["status"] != "aman"),
+            key=lambda x: (order[x["status"]], x["days_of_cover"] if x["days_of_cover"] is not None else 1e9))]
+        return {"as_of": self.as_of.isoformat(), "only_low": only_low,
+                "status_counts": counts,
+                "needs_attention": attention,  # always present: the short answer to "what is running low?"
+                "count": len(items), "items": items}
 
     def restock_plan(self, target_days: int = 7, supplier: str | None = None) -> dict[str, Any]:
         target_days = max(1, min(int(target_days), 60))
