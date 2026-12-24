@@ -17,11 +17,20 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
-      - run: pytest -q
+      - name: Lint with ruff
+        run: ruff check juragan tests
+      - name: Run pytest suite
+        run: pytest -v
       - name: Offline evaluation (strict)
         run: |
           juragan seed
           juragan eval --strict
+      - name: Smoke test inventory CLI
+        run: |
+          juragan seed-inventory
+          juragan analyze --campaign-multiplier 1.5
+          juragan alerts --format whatsapp
+          juragan restock-plan --format telegram --save-po
       - uses: actions/upload-artifact@v4
         if: matrix.python-version == '3.13'
         with:

@@ -17,6 +17,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
+from . import __version__
 from .store import Store, rupiah
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
@@ -69,7 +70,7 @@ def _call(fn: Any, *args: Any) -> str:
 
 
 def create_server(store: Store) -> MCPServer:
-    mcp = MCPServer("juragan", instructions=INSTRUCTIONS, version="0.1.0")
+    mcp = MCPServer("juragan", instructions=INSTRUCTIONS, version=__version__)
 
     @mcp.tool(annotations=READ_ONLY)
     def get_schema() -> str:

@@ -6,7 +6,7 @@ import anyio
 import pytest
 from mcp.client.client import Client
 
-from juragan.agent import TracingClient, ask, parse_period
+from juragan.agent import ask, parse_period
 from juragan.data import build_database
 from juragan.evaluate import _numbers, run_eval
 from juragan.mcp_server import create_server
