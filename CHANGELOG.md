@@ -2,6 +2,11 @@
 
 All notable changes to **JURAGAN** are documented in this file.
 
+## [1.0.0] - 2026-12-27 (`update`)
+
+### Stable Release
+- Promoted to stable `v1.0.0` release.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added
